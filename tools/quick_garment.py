@@ -7,6 +7,7 @@ The default is a fresh bundled fitting avatar and a T-shirt. No input scene is
 modified. Without --finalize the cloth modifier remains live; Blender's
 temporary simulation cache may need to be recalculated after reopening.
 --finalize freezes the fitted shape using OpenSew's existing finalize operator.
+--preview saves the fresh arranged panels before sewing, for live inspection in Blender.
 This is a Blender fitting test, not an Unreal Chaos Cloth asset.
 """
 import argparse
@@ -32,7 +33,9 @@ def arguments():
     parser.add_argument("--garment", choices=PRESETS, default="TSHIRT")
     parser.add_argument("--fit", type=float, default=0.10)
     parser.add_argument("--fabric", choices=("CRISP", "SOFT", "STIFF", "LIGHT"), default=None)
-    parser.add_argument("--finalize", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--finalize", action="store_true")
+    mode.add_argument("--preview", action="store_true", help="Save before sewing for interactive playback")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if not -0.1 <= args.fit <= 1.0:
         parser.error("--fit must be between -0.1 and 1.0")
@@ -84,11 +87,15 @@ def main():
     garment = build.garment_object(ctx, create=False)
     if garment is None or not len(garment.data.vertices):
         raise RuntimeError("No garment mesh was created")
-    print("Garment drafted; starting sewing and settling", flush=True)
-    require_finished(bpy.ops.cd.sew(all_garments=False), "Sew and settle")
-    report = fit_report(ctx, garment, avatar)
+    if args.preview:
+        report = {"vertices": len(garment.data.vertices), "simulation_pending": True}
+        print("Fresh garment arranged; sew interactively in Blender", flush=True)
+    else:
+        print("Garment drafted; starting sewing and settling", flush=True)
+        require_finished(bpy.ops.cd.sew(all_garments=False), "Sew and settle")
+        report = fit_report(ctx, garment, avatar)
     report.update(garment=args.garment, figure=args.figure, fit=args.fit,
-                  fabric=ctx.scene.cd.fabric, finalized=args.finalize,
+                  fabric=ctx.scene.cd.fabric, finalized=args.finalize, preview=args.preview,
                   frame=ctx.scene.frame_current)
     if args.finalize:
         require_finished(bpy.ops.cd.finalize(), "Finalize")
