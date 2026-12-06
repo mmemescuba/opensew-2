@@ -9,6 +9,7 @@ import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compare_shirts import mesh_snapshot, metrics, require
 
 
@@ -123,7 +124,13 @@ def shell(ctx, body, m, avatar, clearance):
     ctx.scene.collection.objects.link(obj)
     obj.cd.is_garment = True
     obj.cd.garment = "EU_Continuous_TShirt"
+    mesh.materials.clear()
+    mat = bpy.data.materials.new('EU_Matte_Cotton_Preview')
+    mat.diffuse_color = (0.13, 0.31, 0.48, 1.0)
+    mat.roughness = 0.9
+    mesh.materials.append(mat)
     for p in mesh.polygons:
+        p.material_index = 0
         p.use_smooth = True
     return obj
 
