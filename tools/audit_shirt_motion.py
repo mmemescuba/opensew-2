@@ -96,6 +96,7 @@ def collision_report(ctx, garment, body):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--profile", choices=("baseline","precision","clearance"), default="baseline")
     args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
     if not bpy.app.background:
         raise RuntimeError("Run in background Blender")
@@ -137,6 +138,14 @@ def main():
     sim.ensure_collider(ctx, body)
     cloth = sim.setup_cloth(ctx, g)
     cloth.name = "EU_MotionCloth"
+    if args.profile in ("precision", "clearance"):
+        cloth.settings.quality = 20
+        cloth.collision_settings.collision_quality = 12
+    if args.profile == "clearance":
+        cloth.collision_settings.distance_min = 0.006
+    parameters = {"profile":args.profile,"quality":cloth.settings.quality,
+                  "collision_quality":cloth.collision_settings.collision_quality,
+                  "distance_min_m":cloth.collision_settings.distance_min}
     cloth.settings.use_sewing_springs = False
     cloth.settings.shrink_min = 0.0
     vg = g.vertex_groups.new(name="EU_ShoulderSupport")
@@ -201,7 +210,7 @@ def main():
             entry["render_error"] = repr(e)
         frames.append(entry)
         print("MOTION_FRAME=" + json.dumps(entry), flush=True)
-    report = {"topology":t,"weighted_vertices":weighted,"frames":frames,
+    report = {"parameters":parameters,"topology":t,"weighted_vertices":weighted,"frames":frames,
               "live_file":"motion_live.blend", "timeline":timeline, "total_frames":len(timeline), "frames_with_triangle_overlap":sum(x["overlapping_triangle_pairs"]>0 for x in timeline), "frames_with_depth_over_4mm":sum(x["suspected_inside_percent"]>0 for x in timeline), "peak_cloth_vs_skin_p95_mm":max((x["cloth_vs_skin_surface_mm"]["p95"] for x in timeline if x["cloth_vs_skin_surface_mm"]), default=None),
               "limitations":"Bundled avatar, procedural poses, unbaked playback cache. Metrics are screening diagnostics."}
     (out/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
